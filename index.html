@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Shield Scout</title>
+  <style>
+    :html,body{width:100%;height:100%;overflow:hidden;margin:0;background:#78a9c8;touch-action:none;font-family:Arial,Helvetica,sans-serif}
+    body{overscroll-behavior:none}*{box-sizing:border-box}
+    #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+    #hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 3px #1b3b50}
+    .top{position:absolute;top:20px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:flex-start}
+    .brand{font-weight:900;font-style:italic;font-size:18px;letter-spacing:.5px}.brand small{display:block;font-size:9px;letter-spacing:3px;color:#e8f5ff}
+    .status{display:flex;gap:10px}.chip{height:42px;min-width:150px;padding:7px 12px;border-radius:8px;background:rgba(13,44,67,.78);border:2px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(0,0,0,.16)}
+    .chip-name{font-size:10px;letter-spacing:1.5px;text-transform:uppercase}.bar{height:8px;margin-top:5px;border-radius:5px;background:#1b2630;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:#79d877;border-radius:5px;transition:.25s}
+    #hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);font-weight:800;font-size:12px;letter-spacing:.8px;padding:10px 16px;border-radius:30px;background:rgba(21,59,81,.78);border:1px solid rgba(255,255,255,.22);white-space:nowrap}
+    #joystick{position:absolute;left:30px;bottom:30px;width:112px;height:112px;border-radius:50%;background:rgba(31,73,94,.27);border:3px solid rgba(255,255,255,.46);pointer-events:auto;display:none}
+    #stick{position:absolute;width:50px;height:50px;left:28px;top:28px;border-radius:50%;background:rgba(255,255,255,.72);border:2px solid white;box-shadow:0 3px 12px rgba(0,0,0,.25)}
+    #attack{position:absolute;right:30px;bottom:34px;width:92px;height:92px;border-radius:50%;pointer-events:auto;display:none;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:white;background:linear-gradient(145deg,#ffb12d,#e86b22);border:4px solid rgba(255,255,255,.8);box-shadow:0 5px 16px rgba(85,45,15,.35)}
+    #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(20,83,120,.55),rgba(89,151,171,.25));z-index:5}
+    .panel{text-align:center;color:white;text-shadow:0 3px 5px rgba(28,73,94,.5)}
+    .crest{width:110px;height:110px;margin:0 auto 18px;border-radius:50%;background:linear-gradient(145deg,#dceff2,#70bdc9);border:8px solid #effcff;box-shadow:0 12px 30px rgba(28,74,96,.35);display:grid;place-items:center;font-size:54px}
+    h1{font-size:54px;line-height:.9;margin:0 0 8px;font-style:italic;letter-spacing:-3px}h1 span{display:block;font-size:17px;letter-spacing:7px;margin-top:14px}
+    #start{pointer-events:auto;margin-top:26px;border:3px solid white;border-radius:10px;padding:16px 38px;background:#ed7425;color:white;font-weight:900;letter-spacing:2px;font-size:15px;cursor:pointer;box-shadow:0 8px 20px rgba(90,55,25,.28)}
+    .flash{position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:4}.flash.go{animation:flash .28s}@keyframes flash{0%{opacity:.8}100%{opacity:0}}
+    @media(pointer:coarse),(max-width:760px){#joystick,#attack{display:flex}.top{top:12px;left:12px;right:12px}.brand{display:none}.chip{min-width:120px;height:38px}.status{width:100%;justify-content:space-between}.status .chip:last-child{display:none}#hint{bottom:18px;font-size:10px}h1{font-size:42px}}
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud"><div class="top"><div class="brand">SHIELD<small>SCOUT</small></div><div class="status"><div class="chip"><div class="chip-name">Scout HP</div><div class="bar"><i id="hp"></i></div></div><div class="chip"><div class="chip-name">Wild Sightings: <b id="score">0</b></div><div class="bar"><i id="xp"></i></div></div></div></div><div id="hint">EXPLORE THE GLEN · FIND WILD SPIRIT</div><div id="joystick"><div id="stick"></div></div><div id="attack">SCAN</div></div>
+<div id="menu"><div class="panel"><div class="crest">◆</div><h1>SHIELD<span>SCOUT</span></h1><button id="start">BEGIN EXPEDITION</button></div></div><div class="flash" id="flash"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const game=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91bdd1);scene.fog=new THREE.Fog(0x91bdd1,28,75);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,200);camera.position.set(0,10,15);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;game.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe6f4ff,0x55752e,2.1));const sun=new THREE.DirectionalLight(0xfff1d2,2.6);sun.position.set(-15,25,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x77a96c,roughness:.95}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const roadMat=new THREE.MeshStandardMaterial({color:0xc5b98d,roughness:1});const road=new THREE.Mesh(new THREE.PlaneGeometry(7,90),roadMat);road.rotation.x=-Math.PI/2;road.position.y=.012;road.position.z=-3;scene.add(road);
+function box(w,h,d,c){let m=new THREE.MeshStandardMaterial({color:c,roughness:.8});let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.castShadow=o.receiveShadow=true;return o}
+function cylinder(r,h,c){let o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),new THREE.MeshStandardMaterial({color:c,roughness:.85}));o.castShadow=o.receiveShadow=true;return o}
+// village and bridge
+for(let z=-38;z<38;z+=11){let side=z%22===0?-1:1;let x=side*(14+(Math.random()*5));let house=new THREE.Group();let base=box(6,4,5,0xb9c6b2);base.position.y=2;house.add(base);let roof=new THREE.Mesh(new THREE.ConeGeometry(4.8,3,4),new THREE.MeshStandardMaterial({color:0xb46c3e,roughness:.9}));roof.position.y=5.2;roof.rotation.y=Math.PI/4;roof.castShadow=true;house.add(roof);let door=box(1.4,2.4,.12,0x5e4938);door.position.set(0,1.2,2.56);house.add(door);house.position.set(x,0,z);scene.add(house)}
+// trees
+for(let i=0;i<90;i++){let x=(Math.random()-.5)*70,z=(Math.random()-.5)*75;if(Math.abs(x)<7)continue;let g=new THREE.Group();let trunk=cylinder(.28,2.2,0x74573a);trunk.position.y=1.1;g.add(trunk);for(let j=0;j<3;j++){let crown=new THREE.Mesh(new THREE.ConeGeometry(1.7-j*.25,3.2,7),new THREE.MeshStandardMaterial({color:j===0?0x568d48:j===1?0x6aa956:0x79b968,roughness:.9}));crown.position.y=2.8+j*1.15;crown.castShadow=true;g.add(crown)}g.position.set(x,0,z);scene.add(g)}
+// red-roofed shrine
+let shrine=new THREE.Group();let pod=box(7,.5,5,0x6d8d72);pod.position.y=.25;shrine.add(pod);for(let x of [-2.6,2.6]){let post=cylinder(.22,4,0x733f32);post.position.set(x,2.25,1.7);shrine.add(post)}let beam=box(6.2,.35,.35,0x733f32);beam.position.set(0,4.35,1.7);shrine.add(beam);let cap=new THREE.Mesh(new THREE.ConeGeometry(4.7,2.2,4),new THREE.MeshStandardMaterial({color:0x4b6670}));cap.position.set(0,5.2,0);cap.rotation.y=Math.PI/4;cap.castShadow=true;shrine.add(cap);shrine.position.set(0,0,-28);scene.add(shrine);
+// player original wolf/fox-inspired creature
+function makePlayer(){let g=new THREE.Group();let body=cylinder(1,2.2,0x8f9c58);body.scale.set(.9,1,.65);body.position.y=1.9;g.add(body);let head=cylinder(.72,.9,0x9ca866);head.scale.set(1,1,.85);head.position.set(0,3.45,.05);g.add(head);let snout=box(.65,.35,.7,0xd1b98a);snout.position.set(0,3.25,.72);g.add(snout);for(let x of [-.45,.45]){let ear=new THREE.Mesh(new THREE.ConeGeometry(.28,.85,4),new THREE.MeshStandardMaterial({color:0x78844e}));ear.position.set(x,4.15,.05);ear.rotation.z=x*.12;ear.castShadow=true;g.add(ear);let eye=box(.13,.13,.06,0x16202a);eye.position.set(x*.55,3.55,.72);g.add(eye)}let cape=box(1.5,.12,1.8,0x6a8891);cape.position.set(0,2.45,-.65);cape.rotation.x=.25;g.add(cape);for(let x of [-.65,.65]){let leg=cylinder(.22,.9,0x5c663a);leg.position.set(x,.55,.1);g.add(leg)}g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
+const player=makePlayer();player.position.set(0,0,8);scene.add(player);
+// wild glowing spirit
+function makeWild(){let g=new THREE.Group();let core=new THREE.Mesh(new THREE.IcosahedronGeometry(.75,1),new THREE.MeshStandardMaterial({color:0x55cfe0,emissive:0x1a7a84,roughness:.35}));core.position.y=1.55;g.add(core);for(let i=0;i<6;i++){let leaf=new THREE.Mesh(new THREE.SphereGeometry(.35,8,6),new THREE.MeshStandardMaterial({color:i%2?0x74e1b1:0x91e4ca,emissive:0x246b64}));let a=i*Math.PI/3;leaf.position.set(Math.cos(a)*1.05,1.55+Math.sin(i*2)*.12,Math.sin(a)*1.05);g.add(leaf)}let light=new THREE.PointLight(0x73edf2,2,7);light.position.y=2;g.add(light);g.position.set(18,0,-8);return g}
+const wild=makeWild();scene.add(wild);
+let keys={},move=new THREE.Vector2(),started=false,hp=100,score=0,wildActive=true;
+addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLower():e.key]=true;if(e.key===' '||e.key==='Enter')attack()});addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLower():e.key]=false);
+function joystickSetup(){const joy=document.getElementById('joystick'),stick=document.getElementById('stick');let active=false,cx=0,cy=0;joy.addEventListener('pointerdown',e=>{active=true;joy.setPointerCapture(e.pointerId);cx=e.clientX;cy=e.clientY});joy.addEventListener('pointermove',e=>{if(!active)return;let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy),m=35;if(l>m){dx*=m/l;dy*=m/l}stick.style.transform=`translate(${dx}px,${dy}px)`;move.set(dx/m,-dy/m)});let end=()=>{active=false;move.set(0,0);stick.style.transform='translate(0,0)'};joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end)}joystickSetup();
+document.getElementById('attack').addEventListener('pointerdown',e=>{e.preventDefault();attack()});document.getElementById('start').addEventListener('click',()=>{document.getElementById('menu').style.display='none';started=true});
+function attack(){if(!started||!wildActive)return;let d=player.position.distanceTo(wild.position);document.getElementById('flash').classList.remove('go');void document.getElementById('flash').offsetWidth;document.getElementById('flash').classList.add('go');if(d<5){score++;document.getElementById('score').textContent=score;wildActive=false;document.getElementById('hint').textContent='SPIRIT FOUND · EXPEDITION +1';setTimeout(()=>{let angle=Math.random()*Math.PI*2,rad=10+Math.random()*18;wild.position.set(Math.cos(angle)*rad,0,Math.sin(angle)*rad-8);wildActive=true;document.getElementById('hint').textContent='EXPLORE THE GLEN · FIND WILD SPIRIT'},1800)}}
+let clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.033),t=clock.elapsedTime;let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+move.x,mz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)-move.y;if(mx||mz){let len=Math.hypot(mx,mz);mx/=len;mz/=len;player.position.x+=mx*dt*6;player.position.z+=mz*dt*6;player.rotation.y=Math.atan2(mx,mz);let bob=Math.sin(t*11)*.07;player.position.y=bob}player.position.x=THREE.MathUtils.clamp(player.position.x,-25,25);player.position.z=THREE.MathUtils.clamp(player.position.z,-38,38);wild.rotation.y+=dt*.8;wild.children[0].position.y=1.55+Math.sin(t*3)*.18;wild.children[1].position.y=1.55+Math.sin(t*3)*.18;
+let desired=new THREE.Vector3(player.position.x,7.5,player.position.z+13);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,1.5,player.position.z-2);renderer.render(scene,camera)}animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
